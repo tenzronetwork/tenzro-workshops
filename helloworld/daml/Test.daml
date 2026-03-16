@@ -1,0 +1,30 @@
+module Test where
+
+import Daml.Script
+import ServiceProposal
+
+
+setup: Script ()
+setup = script do
+  -- Create parties
+  wildanzrrr <- allocateParty  "Wildanzrrr" -- Freelancer
+  maxone <- allocateParty "Maxone" -- Client
+
+  -- Freelancer creates a service proposal
+  proposalCid <- submit wildanzrrr do
+    createCmd ServiceProposal with
+      freelancer = wildanzrrr
+      client = maxone
+      description = "Design a logo"
+      price = 100.00
+      status = "Proposed"
+
+  -- Client counters the proposal with a new price
+  counterCid <- submit maxone do
+    exerciseCmd proposalCid Counter with newPrice = 90.00
+
+  -- Freelancer accepts the countered proposal
+  agreementCid <- submitMulti [wildanzrrr, maxone] [] do
+    exerciseCmd counterCid AcceptCounter
+
+  return ()

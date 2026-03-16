@@ -1,0 +1,17 @@
+module Hello where
+import Daml.Script
+
+hello: Text -> Text
+hello name = "Hello, " <> name <> "!"
+
+add: Int -> Int -> Int
+add x y = x + y
+
+multiply: Int -> Int -> Int
+multiply x y = x * y
+
+testAll: Script ()
+testAll = script do
+  debug $ hello "Danzrrrr"
+  debug $ add 2 3
+  debug $ multiply 4 5

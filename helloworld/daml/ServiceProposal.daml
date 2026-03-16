@@ -1,0 +1,123 @@
+module ServiceProposal where
+
+import Daml.Script
+
+platformFeeRate : Numeric 2
+platformFeeRate = 0.05  -- 5%
+
+template ServiceProposal
+  with
+    freelancer : Party
+    client: Party
+    description: Text
+    price: Numeric 2
+    status: Text
+  where
+    signatory freelancer
+    observer client
+
+    choice Accept: ContractId ServiceAgreement
+      with
+      controller client, freelancer
+      do
+        -- Calculate platform fee and net payout
+        let fee = price * platformFeeRate
+            netPayout = price - fee
+        
+        create ServiceAgreement with
+          freelancer = freelancer
+          client = client
+          description = description
+          agreedPrice = price
+          platformFee = fee
+          netPayout = netPayout
+          status = "Active"
+
+    choice Reject: ()
+      with
+      controller client
+      do
+        -- Archive this proposal, effectively rejecting it
+        return ()
+
+    choice Counter: ContractId ServiceProposal
+      with newPrice: Numeric 2
+      controller client
+      do
+        -- Archive the current proposal and create a new one with the counter price
+        create ServiceProposal with
+          freelancer = freelancer
+          client = client
+          description = description
+          price = newPrice
+          status = "Offered"
+
+    choice AcceptCounter: ContractId ServiceAgreement
+      with
+      controller freelancer, client
+      do
+        -- Calculate platform fee and net payout based on the countered price
+        let fee = price * platformFeeRate
+            netPayout = price - fee
+        
+        create ServiceAgreement with
+          freelancer = freelancer
+          client = client
+          description = description
+          agreedPrice = price
+          platformFee = fee
+          netPayout = netPayout
+          status = "Active"
+    
+
+template ServiceAgreement
+  with
+    freelancer: Party
+    client: Party
+    description: Text
+    agreedPrice: Numeric 2
+    platformFee: Numeric 2
+    netPayout: Numeric 2
+    status: Text
+  where
+    signatory freelancer, client
+
+    choice Complete: ContractId ServiceAgreement
+      with
+      controller freelancer
+      do
+        -- Mark the agreement as completed
+        create this with status = "Completed"
+
+    choice Dispute: ContractId ServiceAgreement
+      with
+      controller client
+      do
+        -- Mark the agreement as disputed
+        create this with status = "Disputed"
+
+setup: Script ()
+setup = script do
+  -- Create parties
+  wildanzrrr <- allocateParty  "Wildanzrrr" -- Freelancer
+  maxone <- allocateParty "Maxone" -- Client
+
+  -- Freelancer creates a service proposal
+  proposalCid <- submit wildanzrrr do
+    createCmd ServiceProposal with
+      freelancer = wildanzrrr
+      client = maxone
+      description = "Design a logo"
+      price = 100.00
+      status = "Proposed"
+
+  -- Client counters the proposal with a new price
+  counterCid <- submit maxone do
+    exerciseCmd proposalCid Counter with newPrice = 90.00
+
+  -- Freelancer accepts the countered proposal
+  agreementCid <- submitMulti [wildanzrrr, maxone] [] do
+    exerciseCmd counterCid AcceptCounter
+    
+  return ()
+    
