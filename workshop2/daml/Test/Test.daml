@@ -1,0 +1,35 @@
+module Test.Test where
+
+import Daml.Script
+
+import Bank.Pinjaman
+
+testScript : Script ()
+testScript = script do
+  -- Ada 3 pihak yg terlibat: peminjam, bank, dan auditor
+  alice <- allocatePartyByHint (PartyIdHint "Alice")
+  bank <- allocatePartyByHint (PartyIdHint "Bank")
+  auditor <- allocatePartyByHint (PartyIdHint "Auditor")
+
+  -- Peminjam akan mengisi formulir pinjaman
+  formuliCid <- submit alice do
+    createCmd FomulirPinjaman with
+      peminjam = alice
+      bank = bank
+      jaminan = "BPKB Motor"
+      jumlahPinjaman = 10_000_000.0
+
+  -- Peminjam akan mengirimkan formulir ke bank
+  kirimCid <- submit alice do
+    exerciseCmd formuliCid KirimKeBank with
+      bank = bank
+      auditor = auditor
+
+  -- Auditor akan memeriksa formulir dan memberikan persetujuan
+  persetujuanCid <- submit auditor do
+    exerciseCmd kirimCid Menyetujui
+
+  -- Pihak bank akan memberikan pinjaman kepada peminjam
+  submit bank do
+    exerciseCmd persetujuanCid CairkanPinjaman
+  return ()

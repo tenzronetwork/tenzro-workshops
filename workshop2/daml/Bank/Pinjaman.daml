@@ -1,0 +1,75 @@
+module Bank.Pinjaman where
+
+template FomulirPinjaman
+  with
+    peminjam : Party
+    bank : Party
+    jaminan : Text
+    jumlahPinjaman : Decimal
+  where
+    signatory peminjam
+    observer bank
+
+    -- Choice mengirimkan formulir ke bank
+    -- Choice untuk menarik ulang pengajuan
+    choice TarikUlang : ()
+      controller peminjam
+      do return ()
+
+    choice KirimKeBank : ContractId Persetujuan
+      with
+        bank : Party
+        auditor : Party
+      controller peminjam
+      do create Persetujuan with
+           bank = bank
+           peminjam = peminjam
+           auditor = auditor
+           jaminan = jaminan
+           jumlahPinjaman = jumlahPinjaman
+           disetujui = False
+
+
+template Persetujuan
+  with
+    bank : Party
+    peminjam : Party
+    auditor : Party
+    jaminan : Text
+    jumlahPinjaman : Decimal
+    disetujui : Bool
+  where
+    signatory peminjam
+    observer bank, auditor
+
+    -- Choice, menyetujui, menolak, pencairan pinjaman
+    choice Menolak : ()
+      controller auditor
+      do return ()
+
+    choice Menyetujui : ContractId Persetujuan
+      controller auditor
+      do 
+      create this with
+          disetujui = True
+
+    choice CairkanPinjaman : ContractId Pinjaman
+      controller bank
+      do 
+        assertMsg "Pinjaman belum disetujui" disetujui
+        create Pinjaman with
+          bank = bank
+          peminjam = peminjam
+          jaminan = jaminan
+          jumlahPinjaman = jumlahPinjaman
+
+
+template Pinjaman
+  with
+    bank : Party
+    peminjam : Party
+    jaminan : Text
+    jumlahPinjaman : Decimal
+  where
+    signatory bank
+    observer peminjam
